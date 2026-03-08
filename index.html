@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DATAMINE – Admin Control Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, collection, doc, getDocs, getDoc, setDoc, updateDoc, addDoc,
+  query, where, orderBy, onSnapshot, serverTimestamp, deleteDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAwTx_-G7MYYMHx5hklo_CRTsbRyujAGG8",
+  authDomain: "datamine-c3f51.firebaseapp.com",
+  databaseURL: "https://datamine-c3f51-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "datamine-c3f51",
+  storageBucket: "datamine-c3f51.firebasestorage.app",
+  messagingSenderId: "682777944544",
+  appId: "1:682777944544:web:a203d4534b3d5be6218b85"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const ADMIN_EMAIL = "kavitasushil825@gmail.com";
+
+window._fb = {
+  auth, db, ADMIN_EMAIL,
+  signInWithEmailAndPassword, onAuthStateChanged, signOut,
+  collection, doc, getDocs, getDoc, setDoc, updateDoc, addDoc,
+  query, where, orderBy, onSnapshot, serverTimestamp, deleteDoc
+};
+</script>
+
+<style>
+:root {
+  --bg: #0a0f1e;
+  --surface: #111827;
+  --surface2: #1a2235;
+  --border: #1e2d45;
+  --accent: #22c55e;
+  --accent2: #4ade80;
+  --accent-glow: rgba(34,197,94,0.15);
+  --text: #f1f5f9;
+  --muted: #64748b;
+  --danger: #ef4444;
+  --warn: #f59e0b;
+  --info: #3b82f6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+h1,h2,h3,.font-display { font-family: 'Syne', sans-serif; }
+.mono { font-family: 'DM Mono', monospace; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* LOADING */
+#loadScreen {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+#loadScreen.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+.load-ring {
+  width: 60px; height: 60px; border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* AUTH */
+#authScreen {
+  position: fixed; inset: 0; z-index: 500;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+#authScreen.hide { display: none; }
+.auth-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 40px 36px;
+  width: 100%; max-width: 400px;
+  box-shadow: 0 0 60px rgba(34,197,94,0.08);
+  animation: fadeUp 0.4s ease;
+}
+@keyframes fadeUp { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+
+/* SIDEBAR */
+#sidebar {
+  position: fixed; left: 0; top: 0; bottom: 0;
+  width: 240px; background: var(--surface);
+  border-right: 1px solid var(--border);
+  z-index: 100;
+  display: flex; flex-direction: column;
+  transition: transform 0.3s ease;
+}
+#sidebar.collapsed { transform: translateX(-240px); }
+.sidebar-logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-badge {
+  width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 13px; color: #052e16;
+  flex-shrink: 0;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 16px; border-radius: 10px; margin: 2px 10px;
+  cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted);
+  transition: all 0.2s; border: 1px solid transparent;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: var(--accent-glow); color: var(--accent); border-color: rgba(34,197,94,0.2); }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+/* TOPBAR */
+#topbar {
+  position: fixed; top: 0; left: 240px; right: 0;
+  height: 60px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  z-index: 90;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  transition: left 0.3s ease;
+}
+#topbar.full { left: 0; }
+
+/* MAIN CONTENT */
+#mainContent {
+  margin-left: 240px; margin-top: 60px;
+  padding: 24px; min-height: calc(100vh - 60px);
+  transition: margin-left 0.3s ease;
+}
+#mainContent.full { margin-left: 0; }
+
+/* CARDS */
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  position: relative; overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+.stat-card::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+
+/* TABLE */
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  text-align: left; padding: 12px 14px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.data-table td {
+  padding: 12px 14px; font-size: 13px;
+  border-bottom: 1px solid rgba(30,45,69,0.5);
+  vertical-align: middle;
+}
+.data-table tr:hover td { background: rgba(34,197,94,0.03); }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 99px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
+}
+.badge-green { background: rgba(34,197,94,0.15); color: var(--accent); }
+.badge-red { background: rgba(239,68,68,0.15); color: var(--danger); }
+.badge-yellow { background: rgba(245,158,11,0.15); color: var(--warn); }
+.badge-blue { background: rgba(59,130,246,0.15); color: var(--info); }
+.badge-gray { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+/* ACTION BUTTONS */
+.btn-xs {
+  padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600;
+  border: none; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+}
+.btn-approve { background: rgba(34,197,94,0.15); color: var(--accent); }
+.btn-approve:hover { background: var(--accent); color: #052e16; }
+.btn-reject { background: rgba(239,68,68,0.15); color: var(--danger); }
+.btn-reject:hover { background: var(--danger); color: white; }
+.btn-edit { background: rgba(59,130,246,0.15); color: var(--info); }
+.btn-edit:hover { background: var(--info); color: white; }
+.btn-ban { background: rgba(245,158,11,0.15); color: var(--warn); }
+.btn-ban:hover { background: var(--warn); color: #451a03; }
+
+/* FORM INPUTS */
+.adm-input {
+  width: 100%; padding: 10px 14px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text); font-size: 13px;
+  font-family: 'DM Sans', sans-serif; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.adm-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(34,197,94,0.1); }
+.adm-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); display: block; margin-bottom: 6px; }
+
+/* MODAL */
+.modal-bg {
+  position: fixed; inset: 0; z-index: 800;
+  background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-bg.show { display: flex; }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 28px 24px; width: 100%; max-width: 460px;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+  animation: fadeUp 0.3s ease;
+}
+
+/* SECTIONS */
+.section { display: none; }
+.section.active { display: block; }
+
+/* GLOW DOT */
+.glow-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 6px var(--accent); display: inline-block;
+  animation: glowPulse 2s ease-in-out infinite;
+}
+@keyframes glowPulse { 0%,100% { box-shadow: 0 0 6px var(--accent); } 50% { box-shadow: 0 0 14px var(--accent2); } }
+
+/* PRIMARY BTN */
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #16a34a);
+  color: #052e16; border: none; border-radius: 12px; padding: 12px 22px;
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+  cursor: pointer; transition: all 0.2s; width: 100%;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(34,197,94,0.35); }
+
+.btn-secondary {
+  background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px 22px;
+  font-family: 'Syne', sans-serif; font-weight: 600; font-size: 13px;
+  cursor: pointer; transition: all 0.2s; width: 100%;
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+/* TOAST */
+.toast {
+  position: fixed; top: 70px; right: 16px; z-index: 9000;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 18px; font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3); min-width: 220px;
+  animation: slideInRight 0.3s ease;
+}
+.toast.success { border-left: 3px solid var(--accent); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.warn { border-left: 3px solid var(--warn); }
+@keyframes slideInRight { from { transform: translateX(110%); } to { transform: translateX(0); } }
+
+/* TABLE WRAPPER */
+.table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border); }
+
+@media (max-width: 768px) {
+  #sidebar { transform: translateX(-240px); }
+  #sidebar.mobile-open { transform: translateX(0); }
+  #topbar { left: 0 !important; }
+  #mainContent { margin-left: 0 !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOAD -->
+<div id="loadScreen">
+  <div class="load-ring" style="margin-bottom:20px;"></div>
+  <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:18px;color:var(--accent);">DATAMINE</div>
+  <div style="font-size:12px;color:var(--muted);margin-top:4px;">Admin Panel Loading...</div>
+</div>
+
+<!-- AUTH -->
+<div id="authScreen">
+  <div class="auth-box">
+    <div style="text-align:center;margin-bottom:28px;">
+      <div class="logo-badge" style="width:52px;height:52px;border-radius:14px;font-size:16px;margin:0 auto 12px;">DM</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:22px;">DATAMINE Admin</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px;">Restricted Access — Authorized Personnel Only</div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label class="adm-label">Admin Email</label>
+      <input id="adminEmail" type="email" class="adm-input" placeholder="admin@datamine.com" value="kavitasushil825@gmail.com">
+    </div>
+    <div style="margin-bottom:22px;">
+      <label class="adm-label">Password</label>
+      <input id="adminPass" type="password" class="adm-input" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" onclick="adminLogin()">Access Admin Panel →</button>
+    <div id="authErr" style="color:var(--danger);font-size:12px;text-align:center;margin-top:12px;display:none;"></div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">DM</div>
+    <div>
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:15px;">DATAMINE</div>
+      <div style="font-size:10px;color:var(--accent);font-weight:600;letter-spacing:0.5px;">ADMIN PANEL</div>
+    </div>
+  </div>
+  <div style="padding:12px 8px;flex:1;overflow-y:auto;">
+    <div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--muted);padding:8px 16px 4px;text-transform:uppercase;">Main</div>
+    <div class="nav-item active" onclick="showSection('dashboard')"><span class="nav-icon">📊</span>Dashboard</div>
+    <div class="nav-item" onclick="showSection('users')"><span class="nav-icon">👥</span>User Management</div>
+    <div class="nav-item" onclick="showSection('withdraws')"><span class="nav-icon">💸</span>Withdraw Requests</div>
+    <div class="nav-item" onclick="showSection('vips')"><span class="nav-icon">⭐</span>VIP Requests</div>
+    <div style="font-size:10px;font-weight:700;letter-spacing:1px;color:var(--muted);padding:16px 16px 4px;text-transform:uppercase;">System</div>
+    <div class="nav-item" onclick="showSection('announce')"><span class="nav-icon">📢</span>Announcements</div>
+    <div class="nav-item" onclick="showSection('settings')"><span class="nav-icon">⚙️</span>System Settings</div>
+  </div>
+  <div style="padding:12px 10px;border-top:1px solid var(--border);">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:12px;">
+      <div style="width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#052e16;font-family:'Syne',sans-serif;">A</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="adminName">Admin</div>
+        <div style="font-size:10px;color:var(--accent);">Super Admin</div>
+      </div>
+      <button onclick="adminLogout()" title="Logout" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px;">🚪</button>
+    </div>
+  </div>
+</nav>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <button id="menuBtn" onclick="toggleSidebar()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--text);font-size:14px;">☰</button>
+    <div>
+      <span id="pageTitle" style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;">Dashboard</span>
+      <span style="font-size:11px;color:var(--muted);margin-left:8px;" id="lastUpdated">—</span>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--accent);">
+      <span class="glow-dot"></span>Live
+    </div>
+    <button onclick="refreshAll()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 14px;cursor:pointer;color:var(--text);font-size:12px;font-weight:600;transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">↻ Refresh</button>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div id="mainContent">
+
+  <!-- ===== DASHBOARD SECTION ===== -->
+  <div id="sec-dashboard" class="section active">
+    <div style="margin-bottom:24px;">
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Overview</h2>
+      <div style="font-size:13px;color:var(--muted);">Real-time platform analytics</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:28px;">
+      <div class="stat-card">
+        <div style="font-size:24px;margin-bottom:8px;">👥</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:6px;">Total Users</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:28px;" id="sc-users">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:24px;margin-bottom:8px;">⭐</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:6px;">VIP Users</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--warn);" id="sc-vips">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:24px;margin-bottom:8px;">💸</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:6px;">Withdraw Requests</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--info);" id="sc-withdraws">0</div>
+      </div>
+      <div class="stat-card">
+        <div style="font-size:24px;margin-bottom:8px;">📊</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);margin-bottom:6px;">Total Data Sold</div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--accent);" id="sc-data">0 <span style="font-size:14px;font-weight:500;">GB</span></div>
+      </div>
+    </div>
+    <!-- Pending alerts -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+          <span>⏳</span> Pending Withdraws
+          <span class="badge badge-yellow" id="pendWCount">0</span>
+        </div>
+        <div id="pendWithdrawList" style="font-size:12px;color:var(--muted);">Loading...</div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
+          <span>🌟</span> Pending VIP Requests
+          <span class="badge badge-blue" id="pendVCount">0</span>
+        </div>
+        <div id="pendVIPList" style="font-size:12px;color:var(--muted);">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== USERS SECTION ===== -->
+  <div id="sec-users" class="section">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">User Management</h2>
+        <div style="font-size:13px;color:var(--muted);">Manage all registered users</div>
+      </div>
+      <input id="userSearch" type="text" class="adm-input" style="max-width:220px;" placeholder="🔍 Search by UID or username..." oninput="filterUsers()">
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>UID</th><th>Username</th><th>Email</th><th>Balance</th>
+            <th>VIP</th><th>Status</th><th>Data Sold</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== WITHDRAWS SECTION ===== -->
+  <div id="sec-withdraws" class="section">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Withdraw Requests</h2>
+        <div style="font-size:13px;color:var(--muted);">Review and process all withdrawal requests</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <select id="withdrawFilter" class="adm-input" style="max-width:140px;" onchange="loadWithdraws()">
+          <option value="all">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="accepted">Accepted</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>UID</th><th>Username</th><th>Amount</th><th>UPI/Bank</th><th>Request Time</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="withdrawsTableBody">
+          <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== VIP REQUESTS SECTION ===== -->
+  <div id="sec-vips" class="section">
+    <div style="margin-bottom:20px;">
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">VIP Requests</h2>
+      <div style="font-size:13px;color:var(--muted);">Review VIP plan purchase requests</div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>UID</th><th>Username</th><th>Plan</th><th>UTR Number</th><th>Boost</th><th>Request Time</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="vipsTableBody">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== ANNOUNCEMENTS SECTION ===== -->
+  <div id="sec-announce" class="section">
+    <div style="margin-bottom:20px;">
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">Announcements</h2>
+      <div style="font-size:13px;color:var(--muted);">Send platform-wide notifications to all users</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:20px;align-items:start;" class="announce-grid">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:20px;">📢 New Announcement</div>
+        <div style="margin-bottom:14px;">
+          <label class="adm-label">Title</label>
+          <input id="annTitle" type="text" class="adm-input" placeholder="Announcement title">
+        </div>
+        <div style="margin-bottom:14px;">
+          <label class="adm-label">Message</label>
+          <textarea id="annMsg" class="adm-input" rows="4" placeholder="Write your message here..." style="resize:vertical;"></textarea>
+        </div>
+        <div style="margin-bottom:20px;">
+          <label class="adm-label">Type</label>
+          <select id="annType" class="adm-input">
+            <option value="info">📢 Info</option>
+            <option value="success">✅ Success</option>
+            <option value="warning">⚠️ Warning</option>
+            <option value="promo">🎉 Promotion</option>
+          </select>
+        </div>
+        <button class="btn-primary" onclick="sendAnnouncement()">Send to All Users →</button>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:16px;">Recent Announcements</div>
+        <div id="announceHistory" style="max-height:400px;overflow-y:auto;">
+          <div style="color:var(--muted);font-size:13px;">Loading...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS SECTION ===== -->
+  <div id="sec-settings" class="section">
+    <div style="margin-bottom:20px;">
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px;">System Settings</h2>
+      <div style="font-size:13px;color:var(--muted);">Control platform-wide settings</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;" class="settings-grid">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:20px;">🌐 Platform Controls</div>
+        <div style="margin-bottom:14px;">
+          <label class="adm-label">System Status</label>
+          <select id="sysStatus" class="adm-input">
+            <option value="active">🟢 Active</option>
+            <option value="maintenance">🔴 Maintenance</option>
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label class="adm-label">Platform Total Data Sold Override (GB)</label>
+          <input id="totalDataOverride" type="number" class="adm-input" placeholder="e.g. 15420">
+        </div>
+        <div style="margin-bottom:20px;">
+          <label class="adm-label">Global Earning Multiplier</label>
+          <input id="globalMultiplier" type="number" step="0.1" class="adm-input" placeholder="e.g. 1.5">
+        </div>
+        <button class="btn-primary" onclick="saveSettings()">Save Settings →</button>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;">
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:16px;">📋 Current Settings</div>
+        <div id="currentSettings" style="font-size:13px;color:var(--muted);">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODALS -->
+
+<!-- Edit User Modal -->
+<div class="modal-bg" id="editUserModal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;">
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:17px;">✏️ Edit User</div>
+      <button onclick="closeModal('editUserModal')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;">✕</button>
+    </div>
+    <input type="hidden" id="editUID_firebase">
+    <div style="margin-bottom:12px;">
+      <label class="adm-label">Username</label>
+      <input id="editUsername" type="text" class="adm-input">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label class="adm-label">Balance (₹)</label>
+      <input id="editBalance" type="number" class="adm-input">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label class="adm-label">Action</label>
+      <select id="editAction" class="adm-input">
+        <option value="set">Set Balance Directly</option>
+        <option value="add">Add to Balance</option>
+        <option value="remove">Remove from Balance</option>
+      </select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;">
+      <button class="btn-secondary" onclick="closeModal('editUserModal')">Cancel</button>
+      <button class="btn-primary" onclick="saveUserEdit()">Save Changes →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ban User Modal -->
+<div class="modal-bg" id="banUserModal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;">
+      <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:17px;">🚫 Ban User</div>
+      <button onclick="closeModal('banUserModal')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;">✕</button>
+    </div>
+    <input type="hidden" id="banUID_firebase">
+    <div style="margin-bottom:12px;">
+      <label class="adm-label">Ban Type</label>
+      <select id="banType" class="adm-input" onchange="toggleBanDuration()">
+        <option value="temporary">Temporary Ban</option>
+        <option value="permanent">Permanent Ban</option>
+      </select>
+    </div>
+    <div id="banDurationWrap" style="margin-bottom:12px;">
+      <label class="adm-label">Duration (days)</label>
+      <input id="banDuration" type="number" class="adm-input" placeholder="e.g. 7" min="1">
+    </div>
+    <div style="margin-bottom:18px;">
+      <label class="adm-label">Reason</label>
+      <input id="banReason" type="text" class="adm-input" placeholder="Reason for ban">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <button class="btn-secondary" onclick="closeModal('banUserModal')">Cancel</button>
+      <button style="background:linear-gradient(135deg,var(--danger),#b91c1c);color:white;border:none;border-radius:12px;padding:12px;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;width:100%;" onclick="confirmBan()">Confirm Ban →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// WAIT FOR FIREBASE
+// ============================================================
+let fb = null;
+let currentAdminUser = null;
+let allUsers = [];
+let sidebarOpen = true;
+
+function waitFB(cb) {
+  if (window._fb) { fb = window._fb; cb(); return; }
+  const t = setInterval(() => { if (window._fb) { clearInterval(t); fb = window._fb; cb(); } }, 80);
+}
+
+// ============================================================
+// LOADING
+// ============================================================
+window.addEventListener('DOMContentLoaded', () => {
+  waitFB(() => {
+    fb.onAuthStateChanged(fb.auth, async (user) => {
+      document.getElementById('loadScreen').classList.add('hide');
+      if (user && user.email === fb.ADMIN_EMAIL) {
+        currentAdminUser = user;
+        document.getElementById('authScreen').classList.add('hide');
+        document.getElementById('adminName').textContent = user.email.split('@')[0];
+        refreshAll();
+        loadSettings();
+      } else {
+        if (user) await fb.signOut(fb.auth);
+        document.getElementById('authScreen').classList.remove('hide');
+      }
+    });
+  });
+});
+
+// ============================================================
+// AUTH
+// ============================================================
+async function adminLogin() {
+  const email = document.getElementById('adminEmail').value;
+  const pass = document.getElementById('adminPass').value;
+  const errEl = document.getElementById('authErr');
+  errEl.style.display = 'none';
+  if (email !== fb.ADMIN_EMAIL) { errEl.textContent = '⛔ Unauthorized email address.'; errEl.style.display = 'block'; return; }
+  try {
+    await fb.signInWithEmailAndPassword(fb.auth, email, pass);
+  } catch(e) {
+    errEl.textContent = '❌ ' + (e.message.includes('invalid-credential') ? 'Wrong password' : e.message);
+    errEl.style.display = 'block';
+  }
+}
+
+async function adminLogout() {
+  await fb.signOut(fb.auth);
+  location.reload();
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+const sectionTitles = {
+  dashboard: 'Dashboard', users: 'User Management',
+  withdraws: 'Withdraw Requests', vips: 'VIP Requests',
+  announce: 'Announcements', settings: 'System Settings'
+};
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(sectionTitles[name].toLowerCase().split(' ')[0])) n.classList.add('active');
+  });
+  document.getElementById('pageTitle').textContent = sectionTitles[name];
+  // Load section data
+  if (name === 'users') loadUsers();
+  if (name === 'withdraws') loadWithdraws();
+  if (name === 'vips') loadVIPs();
+  if (name === 'announce') loadAnnouncements();
+  if (name === 'settings') loadSettings();
+  // Mobile: close sidebar
+  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('mobile-open');
+}
+
+function toggleSidebar() {
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.toggle('mobile-open');
+  } else {
+    sidebarOpen = !sidebarOpen;
+    document.getElementById('sidebar').classList.toggle('collapsed', !sidebarOpen);
+    document.getElementById('topbar').classList.toggle('full', !sidebarOpen);
+    document.getElementById('mainContent').classList.toggle('full', !sidebarOpen);
+  }
+}
+
+function refreshAll() {
+  loadDashboardStats();
+  document.getElementById('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  showToast('Dashboard refreshed', 'success');
+}
+
+// ============================================================
+// DASHBOARD STATS
+// ============================================================
+async function loadDashboardStats() {
+  const usersSnap = await fb.getDocs(fb.collection(fb.db, 'users'));
+  const withdrawSnap = await fb.getDocs(fb.collection(fb.db, 'withdrawRequests'));
+  let vipCount = 0, totalData = 0;
+  usersSnap.forEach(d => {
+    const u = d.data();
+    if (u.vipStatus === 'active') vipCount++;
+    totalData += parseFloat(u.totalDataSold || 0);
+  });
+  animCount('sc-users', usersSnap.size);
+  animCount('sc-vips', vipCount);
+  animCount('sc-withdraws', withdrawSnap.size);
+  document.getElementById('sc-data').innerHTML = `${totalData.toFixed(1)} <span style="font-size:14px;font-weight:500;">GB</span>`;
+
+  // Pending lists
+  let pendW = [], pendV = [];
+  withdrawSnap.forEach(d => { const dd = d.data(); if (dd.status === 'pending') pendW.push({id:d.id,...dd}); });
+  const vipSnap = await fb.getDocs(fb.collection(fb.db, 'vipRequests'));
+  vipSnap.forEach(d => { const dd = d.data(); if (dd.status === 'pending') pendV.push({id:d.id,...dd}); });
+
+  document.getElementById('pendWCount').textContent = pendW.length;
+  document.getElementById('pendVCount').textContent = pendV.length;
+
+  document.getElementById('pendWithdrawList').innerHTML = pendW.length === 0
+    ? '<div style="color:var(--muted);">No pending requests</div>'
+    : pendW.slice(0,4).map(r => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 10px;background:var(--surface2);border-radius:10px;margin-bottom:6px;">
+        <div><div style="font-weight:600;font-size:12px;">${r.username||r.userUID}</div><div style="font-size:11px;color:var(--muted);">₹${r.amount}</div></div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn-xs btn-approve" onclick="quickApproveWithdraw('${r.id}')">✓</button>
+          <button class="btn-xs btn-reject" onclick="quickRejectWithdraw('${r.id}')">✕</button>
+        </div>
+      </div>`).join('');
+
+  document.getElementById('pendVIPList').innerHTML = pendV.length === 0
+    ? '<div style="color:var(--muted);">No pending requests</div>'
+    : pendV.slice(0,4).map(r => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 10px;background:var(--surface2);border-radius:10px;margin-bottom:6px;">
+        <div><div style="font-weight:600;font-size:12px;">${r.username} – ${r.plan}</div><div style="font-size:11px;color:var(--muted);">UTR: ${r.UTRNumber}</div></div>
+        <div style="display:flex;gap:5px;">
+          <button class="btn-xs btn-approve" onclick="approveVIP('${r.id}','${r.firebaseUID}','${r.plan}',${r.boostPercent||0})">✓</button>
+          <button class="btn-xs btn-reject" onclick="rejectVIP('${r.id}')">✕</button>
+        </div>
+      </div>`).join('');
+}
+
+function animCount(id, target) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const end = parseFloat(target), dur = 1000, start = performance.now();
+  const step = (now) => {
+    const p = Math.min((now - start) / dur, 1);
+    el.textContent = Math.round(end * (1 - Math.pow(1-p,3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ============================================================
+// USER MANAGEMENT
+// ============================================================
+async function loadUsers() {
+  document.getElementById('usersTableBody').innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>`;
+  const snap = await fb.getDocs(fb.collection(fb.db, 'users'));
+  allUsers = [];
+  snap.forEach(d => allUsers.push({fbId: d.id, ...d.data()}));
+  renderUsersTable(allUsers);
+}
+
+function renderUsersTable(users) {
+  const tbody = document.getElementById('usersTableBody');
+  if (users.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">No users found</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td><span class="mono badge badge-gray">${u.UID || '—'}</span></td>
+      <td style="font-weight:600;">${u.username || '—'}</td>
+      <td style="font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;">${u.email || '—'}</td>
+      <td style="font-weight:700;color:var(--accent);">₹${parseFloat(u.balance||0).toFixed(0)}</td>
+      <td>${u.vipStatus === 'active' ? `<span class="badge badge-yellow">⭐ ${u.vipPlan||'VIP'}</span>` : '<span class="badge badge-gray">None</span>'}</td>
+      <td>${u.banned ? `<span class="badge badge-red">🚫 Banned</span>` : '<span class="badge badge-green">Active</span>'}</td>
+      <td>${parseFloat(u.totalDataSold||0).toFixed(1)} GB</td>
+      <td>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <button class="btn-xs btn-edit" onclick="openEditUser('${u.fbId}','${u.username}',${u.balance||0})">Edit</button>
+          ${u.banned
+            ? `<button class="btn-xs btn-approve" onclick="unbanUser('${u.fbId}')">Unban</button>`
+            : `<button class="btn-xs btn-ban" onclick="openBanModal('${u.fbId}')">Ban</button>`}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function filterUsers() {
+  const q = document.getElementById('userSearch').value.toLowerCase();
+  renderUsersTable(allUsers.filter(u =>
+    (u.UID||'').toLowerCase().includes(q) || (u.username||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)
+  ));
+}
+
+function openEditUser(fbId, username, balance) {
+  document.getElementById('editUID_firebase').value = fbId;
+  document.getElementById('editUsername').value = username;
+  document.getElementById('editBalance').value = balance;
+  document.getElementById('editUserModal').classList.add('show');
+}
+
+async function saveUserEdit() {
+  const fbId = document.getElementById('editUID_firebase').value;
+  const username = document.getElementById('editUsername').value;
+  const amount = parseFloat(document.getElementById('editBalance').value);
+  const action = document.getElementById('editAction').value;
+  const userRef = fb.doc(fb.db, 'users', fbId);
+  const snap = await fb.getDoc(userRef);
+  const current = snap.data();
+  let newBalance = amount;
+  if (action === 'add') newBalance = (current.balance||0) + amount;
+  if (action === 'remove') newBalance = Math.max(0, (current.balance||0) - amount);
+  await fb.updateDoc(userRef, { username, balance: newBalance });
+  closeModal('editUserModal');
+  showToast('User updated ✓', 'success');
+  loadUsers();
+}
+
+function openBanModal(fbId) {
+  document.getElementById('banUID_firebase').value = fbId;
+  document.getElementById('banUserModal').classList.add('show');
+}
+
+function toggleBanDuration() {
+  const t = document.getElementById('banType').value;
+  document.getElementById('banDurationWrap').style.display = t === 'temporary' ? 'block' : 'none';
+}
+
+async function confirmBan() {
+  const fbId = document.getElementById('banUID_firebase').value;
+  const type = document.getElementById('banType').value;
+  const reason = document.getElementById('banReason').value || 'No reason';
+  const days = parseInt(document.getElementById('banDuration').value) || 0;
+  const banUntil = type === 'temporary' ? new Date(Date.now() + days * 86400000).toISOString() : null;
+  await fb.updateDoc(fb.doc(fb.db, 'users', fbId), {
+    banned: true, banType: type, banReason: reason, banUntil
+  });
+  closeModal('banUserModal');
+  showToast(`User ${type === 'permanent' ? 'permanently' : 'temporarily'} banned`, 'warn');
+  loadUsers();
+}
+
+async function unbanUser(fbId) {
+  await fb.updateDoc(fb.doc(fb.db, 'users', fbId), { banned: false, banType: null, banReason: null, banUntil: null });
+  showToast('User unbanned ✓', 'success');
+  loadUsers();
+}
+
+// ============================================================
+// WITHDRAW REQUESTS
+// ============================================================
+async function loadWithdraws() {
+  document.getElementById('withdrawsTableBody').innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>`;
+  const filter = document.getElementById('withdrawFilter').value;
+  let snap;
+  if (filter === 'all') {
+    snap = await fb.getDocs(fb.collection(fb.db, 'withdrawRequests'));
+  } else {
+    snap = await fb.getDocs(fb.query(fb.collection(fb.db, 'withdrawRequests'), fb.where('status', '==', filter)));
+  }
+  const rows = [];
+  snap.forEach(d => rows.push({id:d.id,...d.data()}));
+  const tbody = document.getElementById('withdrawsTableBody');
+  if (rows.length === 0) { tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px;">No records found</td></tr>`; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><span class="mono badge badge-gray">${r.userUID||'—'}</span></td>
+      <td>${r.username||'—'}</td>
+      <td style="font-weight:700;color:var(--accent);">₹${r.amount}</td>
+      <td style="font-size:12px;">${r.upi||'—'}</td>
+      <td style="font-size:11px;color:var(--muted);">${r.requestTime?.toDate ? r.requestTime.toDate().toLocaleString() : '—'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>
+        ${r.status === 'pending' ? `
+          <div style="display:flex;gap:5px;">
+            <button class="btn-xs btn-approve" onclick="quickApproveWithdraw('${r.id}')">Approve</button>
+            <button class="btn-xs btn-reject" onclick="quickRejectWithdraw('${r.id}')">Reject</button>
+          </div>` : '<span style="font-size:11px;color:var(--muted);">Processed</span>'}
+      </td>
+    </tr>`).join('');
+}
+
+async function quickApproveWithdraw(id) {
+  await fb.updateDoc(fb.doc(fb.db, 'withdrawRequests', id), { status: 'accepted' });
+  showToast('Withdrawal approved ✓', 'success');
+  loadWithdraws(); loadDashboardStats();
+}
+async function quickRejectWithdraw(id) {
+  await fb.updateDoc(fb.doc(fb.db, 'withdrawRequests', id), { status: 'rejected' });
+  showToast('Withdrawal rejected', 'warn');
+  loadWithdraws(); loadDashboardStats();
+}
+
+// ============================================================
+// VIP REQUESTS
+// ============================================================
+async function loadVIPs() {
+  document.getElementById('vipsTableBody').innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Loading...</td></tr>`;
+  const snap = await fb.getDocs(fb.collection(fb.db, 'vipRequests'));
+  const rows = [];
+  snap.forEach(d => rows.push({id:d.id,...d.data()}));
+  const tbody = document.getElementById('vipsTableBody');
+  if (rows.length === 0) { tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">No VIP requests</td></tr>`; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><span class="mono badge badge-gray">${r.userUID||'—'}</span></td>
+      <td style="font-weight:600;">${r.username||'—'}</td>
+      <td><span class="badge badge-yellow">⭐ ${r.plan}</span></td>
+      <td class="mono" style="font-size:12px;">${r.UTRNumber}</td>
+      <td><span class="badge badge-green">+${r.boostPercent||0}%</span></td>
+      <td style="font-size:11px;color:var(--muted);">${r.requestTime?.toDate ? r.requestTime.toDate().toLocaleString() : '—'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>
+        ${r.status === 'pending' ? `
+          <div style="display:flex;gap:5px;">
+            <button class="btn-xs btn-approve" onclick="approveVIP('${r.id}','${r.firebaseUID}','${r.plan}',${r.boostPercent||0})">Accept</button>
+            <button class="btn-xs btn-reject" onclick="rejectVIP('${r.id}')">Reject</button>
+          </div>` : '<span style="font-size:11px;color:var(--muted);">Processed</span>'}
+      </td>
+    </tr>`).join('');
+}
+
+async function approveVIP(reqId, userFbId, plan, boost) {
+  await fb.updateDoc(fb.doc(fb.db, 'vipRequests', reqId), { status: 'accepted' });
+  await fb.updateDoc(fb.doc(fb.db, 'users', userFbId), {
+    vipStatus: 'active', vipPlan: plan, boostPercent: boost
+  });
+  // Notify user
+  await fb.addDoc(fb.collection(fb.db, 'notifications'), {
+    userId: userFbId, type: 'vip_accepted',
+    text: `✅ Your ${plan} purchase has been approved! Enjoy +${boost}% boost.`,
+    createdAt: fb.serverTimestamp(), read: false
+  });
+  showToast(`VIP ${plan} activated ✓`, 'success');
+  loadVIPs(); loadDashboardStats();
+}
+
+async function rejectVIP(reqId) {
+  const snap = await fb.getDoc(fb.doc(fb.db, 'vipRequests', reqId));
+  const data = snap.data();
+  await fb.updateDoc(fb.doc(fb.db, 'vipRequests', reqId), { status: 'rejected' });
+  // Notify user
+  await fb.addDoc(fb.collection(fb.db, 'notifications'), {
+    userId: data.firebaseUID, type: 'vip_rejected',
+    text: `❌ Your ${data.plan} purchase was rejected. Contact support for help.`,
+    createdAt: fb.serverTimestamp(), read: false
+  });
+  showToast('VIP request rejected', 'warn');
+  loadVIPs(); loadDashboardStats();
+}
+
+// ============================================================
+// ANNOUNCEMENTS
+// ============================================================
+async function sendAnnouncement() {
+  const title = document.getElementById('annTitle').value.trim();
+  const msg = document.getElementById('annMsg').value.trim();
+  const type = document.getElementById('annType').value;
+  if (!title || !msg) { showToast('Fill in title and message', 'error'); return; }
+  const emojis = { info:'📢', success:'✅', warning:'⚠️', promo:'🎉' };
+  await fb.addDoc(fb.collection(fb.db, 'announcements'), {
+    title, message: msg, type,
+    text: `${emojis[type]} ${title}: ${msg}`,
+    createdAt: fb.serverTimestamp(), global: true
+  });
+  document.getElementById('annTitle').value = '';
+  document.getElementById('annMsg').value = '';
+  showToast('Announcement sent to all users ✓', 'success');
+  loadAnnouncements();
+}
+
+async function loadAnnouncements() {
+  const snap = await fb.getDocs(fb.collection(fb.db, 'announcements'));
+  const items = [];
+  snap.forEach(d => items.push({id:d.id,...d.data()}));
+  const container = document.getElementById('announceHistory');
+  if (items.length === 0) { container.innerHTML = '<div style="color:var(--muted);font-size:13px;">No announcements yet</div>'; return; }
+  const typeColors = { info:'var(--info)', success:'var(--accent)', warning:'var(--warn)', promo:'#a855f7' };
+  container.innerHTML = items.reverse().slice(0,10).map(a => `
+    <div style="padding:12px;background:var(--surface2);border-radius:12px;margin-bottom:8px;border-left:3px solid ${typeColors[a.type]||'var(--accent)'};">
+      <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${a.title}</div>
+      <div style="font-size:12px;color:var(--muted);">${a.message}</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;">${a.createdAt?.toDate ? a.createdAt.toDate().toLocaleString() : 'Just now'}</div>
+    </div>`).join('');
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+async function loadSettings() {
+  const snap = await fb.getDoc(fb.doc(fb.db, 'system', 'config'));
+  const container = document.getElementById('currentSettings');
+  if (snap.exists()) {
+    const d = snap.data();
+    document.getElementById('sysStatus').value = d.status || 'active';
+    document.getElementById('totalDataOverride').value = d.totalDataOverride || '';
+    document.getElementById('globalMultiplier').value = d.globalMultiplier || 1;
+    container.innerHTML = `
+      <div style="margin-bottom:10px;padding:10px;background:var(--surface2);border-radius:10px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:2px;">System Status</div>
+        <div style="font-weight:600;">${d.status === 'active' ? '🟢 Active' : '🔴 Maintenance'}</div>
+      </div>
+      <div style="margin-bottom:10px;padding:10px;background:var(--surface2);border-radius:10px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:2px;">Data Override</div>
+        <div style="font-weight:600;">${d.totalDataOverride || 'Not set'} GB</div>
+      </div>
+      <div style="padding:10px;background:var(--surface2);border-radius:10px;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:2px;">Earning Multiplier</div>
+        <div style="font-weight:600;">×${d.globalMultiplier || 1}</div>
+      </div>`;
+  } else {
+    container.innerHTML = '<div style="color:var(--muted);">No settings saved yet</div>';
+  }
+}
+
+async function saveSettings() {
+  const status = document.getElementById('sysStatus').value;
+  const totalDataOverride = parseFloat(document.getElementById('totalDataOverride').value) || 0;
+  const globalMultiplier = parseFloat(document.getElementById('globalMultiplier').value) || 1;
+  await fb.setDoc(fb.doc(fb.db, 'system', 'config'), { status, totalDataOverride, globalMultiplier, updatedAt: fb.serverTimestamp() });
+  showToast('Settings saved ✓', 'success');
+  loadSettings();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function statusBadge(s) {
+  const map = { pending:'badge-yellow', accepted:'badge-green', rejected:'badge-red', active:'badge-green' };
+  return `<span class="badge ${map[s]||'badge-gray'}">${s||'—'}</span>`;
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+function showToast(msg, type='success') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(110%)'; t.style.transition='all 0.4s'; setTimeout(()=>t.remove(),400); }, 3000);
+}
+</script>
+</body>
+</html>
